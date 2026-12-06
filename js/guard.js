@@ -44,6 +44,7 @@
   var pendingPhotoChildId = null;
   var onForcePause = function () {};
   var onStateChange = function () {};
+  var onResume = function () {};
 
   function blankChild() {
     return { stars: 0, activePlayMs: 0, tenMinReminded: false, lockedUntil: 0, lastActiveAt: 0, customPhoto: '' };
@@ -129,6 +130,10 @@
   function clearOverlay() {
     if (countdownTimer) { global.clearInterval(countdownTimer); countdownTimer = null; }
     activeOverlay = '';
+    try {
+      var activeEl = global.document && global.document.activeElement;
+      if (activeEl && activeEl !== global.document.body && activeEl.blur) activeEl.blur();
+    } catch (error) {}
     if (root) { root.className = ''; root.innerHTML = ''; root.removeAttribute('aria-live'); }
   }
   function pickerMarkup(canCancel) {
@@ -258,10 +263,13 @@
     overlayReadyAt = Date.now() + 400;
     playVoice('warn10_' + profile.id, warningCopy(profile));
     root.querySelector('#warning-ack').addEventListener('click', function () {
+      if (this.blur) this.blur();
       if (NS.Audio && NS.Audio.unlock) NS.Audio.unlock();
       if (Date.now() < overlayReadyAt) return;
+      if (NS.Audio && NS.Audio.stopSpeech) NS.Audio.stopSpeech();
       clearOverlay();
       notify();
+      onResume();
     });
   }
   function formatRemaining(ms) {
@@ -439,8 +447,11 @@
     if (record.activePlayMs % 15000 === 0) notify();
   }
   function keydown(event) {
-    if (!isBlockingInput() || event.code !== 'Space' || event.repeat) return;
+    if (!isBlockingInput() || event.code !== 'Space') return;
     event.preventDefault();
+    if (event.stopImmediatePropagation) event.stopImmediatePropagation();
+    else if (event.stopPropagation) event.stopPropagation();
+    if (event.repeat) return;
     if ((activeOverlay === 'opening' || activeOverlay === 'warning') && Date.now() >= overlayReadyAt) {
       var button = root && root.querySelector(activeOverlay === 'opening' ? '#opening-ack' : '#warning-ack');
       if (button) button.click();
@@ -455,6 +466,7 @@
     options = options || {};
     if (typeof options.onForcePause === 'function') onForcePause = options.onForcePause;
     if (typeof options.onStateChange === 'function') onStateChange = options.onStateChange;
+    if (typeof options.onResume === 'function') onResume = options.onResume;
     if (initialized) { syncGuards(true); return; }
     initialized = true;
     root = global.document.getElementById('guard-root');

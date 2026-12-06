@@ -121,7 +121,11 @@
     loadSettings();
     renderShell();
     renderHome();
-    if (NS.Guard && NS.Guard.init) NS.Guard.init({ onForcePause: goHome, onStateChange: function () { renderStars(); renderControls(); updateEyeEnergyBar(); } });
+    if (NS.Guard && NS.Guard.init) NS.Guard.init({
+      onForcePause: goHome,
+      onStateChange: function () { renderStars(); renderControls(); },
+      onResume: function () { if (screen === 'game' && NS.Game1 && NS.Game1.onGuardResume) NS.Game1.onGuardResume(); }
+    });
   }
   if (global.document.readyState === 'loading') global.document.addEventListener('DOMContentLoaded', init); else init();
   NS.App = { GAMES: GAMES, startGame1: startGame1, goHome: goHome };

@@ -4,6 +4,7 @@
   var root = null; var api = null; var current = null; var active = false;
   var counted = 0; var complete = false; var lastN = 0; var lastItemId = null; var lastTheme = null; var firstRound = true;
   var lastSpaceCountTime = 0; var completionAt = 0; var modalUnlockAt = 0; var timers = []; var roundToken = 0;
+  var starAwardedForRound = false; var roundUiReady = false;
   function later(fn, delay) { var id = global.setTimeout(fn, delay); timers.push(id); return id; }
   function clearTimers() { timers.forEach(global.clearTimeout); timers = []; }
   function randomTarget() {
@@ -14,7 +15,7 @@
   function makeRound() {
     roundToken += 1;
     if (NS.Audio && NS.Audio.stopSpeech) NS.Audio.stopSpeech();
-    clearTimers(); counted = 0; complete = false; completionAt = 0;
+    clearTimers(); counted = 0; complete = false; completionAt = 0; starAwardedForRound = false; roundUiReady = false;
     current = { target: randomTarget(), item: NS.Themes.pickRandomItem('all', lastItemId, lastTheme), counts: Array.from({ length: lastN }, function () { return 0; }) };
     var child = NS.Guard && NS.Guard.getActiveChild && NS.Guard.getActiveChild();
     var childId = child ? child.id : 'default';
@@ -107,9 +108,14 @@
         if (!active || !current || token !== roundToken) return;
         Array.prototype.forEach.call(root.querySelectorAll('.item-slot'), function (slot) { slot.classList.add('is-dancing'); });
         var completionArea = root.querySelector('.completion-area');
-        var banner = global.document.createElement('div'); banner.className = 'summary-banner'; banner.innerHTML = '<span class="summary-number">' + current.target + '</span><span class="summary-copy">一共有' + current.target + current.item.unit + current.item.name + '！</span>'; if (completionArea) completionArea.appendChild(banner);
+        if (completionArea && !completionArea.querySelector('.summary-banner')) {
+          var banner = global.document.createElement('div'); banner.className = 'summary-banner'; banner.innerHTML = '<span class="summary-number">' + current.target + '</span><span class="summary-copy">一共有' + current.target + current.item.unit + current.item.name + '！</span>'; completionArea.appendChild(banner);
+        }
         if (NS.Audio) NS.Audio.playRoundComplete();
-        if (api && api.awardStar) api.awardStar();
+        if (!starAwardedForRound) {
+          starAwardedForRound = true;
+          if (api && api.awardStar) api.awardStar();
+        }
         var child = NS.Guard && NS.Guard.getActiveChild && NS.Guard.getActiveChild();
         var praise = child ? child.name + '太棒啦！' : '太棒啦！';
         var praiseText = '一共' + NS.Themes.formatChineseCount(current.target, current.item) + '！' + praise;
@@ -119,8 +125,10 @@
             if (!active || !current || token !== roundToken) return;
             if (api && api.getStars && api.getStars() >= 5) {
               showGrandCelebration();
+              roundUiReady = true;
             } else {
               showNextButton();
+              roundUiReady = true;
               completionAt = Date.now() - 600;
               if (NS.Audio && NS.Audio.playClip) NS.Audio.playClip('hint_next', '点鼠标或者按空格键到下一题哦！');
             }
@@ -140,6 +148,28 @@
     } else {
       runSummary();
     }
+  }
+  function ensureRoundCompleteUi() {
+    if (!active || !current || !complete) return;
+    Array.prototype.forEach.call(root.querySelectorAll('.item-slot'), function (slot) { slot.classList.add('is-dancing'); });
+    var completionArea = root.querySelector('.completion-area');
+    if (completionArea && !completionArea.querySelector('.summary-banner')) {
+      var banner = global.document.createElement('div');
+      banner.className = 'summary-banner';
+      banner.innerHTML = '<span class="summary-number">' + current.target + '</span><span class="summary-copy">一共有' + current.target + current.item.unit + current.item.name + '！</span>';
+      completionArea.appendChild(banner);
+    }
+    if (!starAwardedForRound) {
+      starAwardedForRound = true;
+      if (api && api.awardStar) api.awardStar();
+    }
+    if (api && api.getStars && api.getStars() >= 5) {
+      if (!root.querySelector('.modal-backdrop')) showGrandCelebration();
+    } else {
+      showNextButton();
+      completionAt = Date.now() - 600;
+    }
+    roundUiReady = true;
   }
   function showNextButton() {
     if (!active || !root || !complete) return;
@@ -168,6 +198,11 @@
     later(function () { buttons.forEach(function (button) { button.disabled = false; button.addEventListener('click', function () { this.blur(); resetAndLeave(this.classList.contains('play-again')); }); }); }, 1200);
   }
   function resetAndLeave(playAgain) { roundToken += 1; if (NS.Audio && NS.Audio.stopSpeech) NS.Audio.stopSpeech(); if (api && api.resetStars) api.resetStars(); if (NS.Fireworks) NS.Fireworks.stop(); if (playAgain) makeRound(); else if (api && api.goHome) api.goHome(); }
+  function onGuardResume() {
+    if (active && complete && !roundUiReady) {
+      ensureRoundCompleteUi();
+    }
+  }
   function keydown(event) {
     if (NS.Audio && NS.Audio.unlock) NS.Audio.unlock();
     if (NS.Guard && NS.Guard.isBlockingInput && NS.Guard.isBlockingInput()) return;
@@ -176,18 +211,28 @@
     if (target && (target.tagName === 'BUTTON' || target.tagName === 'SELECT' || target.tagName === 'INPUT')) { event.preventDefault(); return; }
     event.preventDefault();
     if (event.repeat) return;
-    if (root && root.querySelector('.modal-backdrop')) {
-      if (Date.now() >= modalUnlockAt) {
-        var playAgain = root.querySelector('.play-again');
-        if (playAgain && !playAgain.disabled) playAgain.click();
+    if (complete) {
+      var modal = root.querySelector('.modal-backdrop');
+      if (modal) {
+        if (Date.now() >= modalUnlockAt) {
+          var playAgain = root.querySelector('.play-again');
+          if (playAgain && !playAgain.disabled) playAgain.click();
+        }
+        return;
       }
+      var next = root.querySelector('.next-button');
+      if (next) {
+        if (Date.now() - completionAt < 600) return;
+        next.click();
+        return;
+      }
+      if (Date.now() - completionAt >= 2000) { ensureRoundCompleteUi(); }
       return;
     }
-    if (complete) { if (Date.now() - completionAt < 600) return; var next = root.querySelector('.next-button'); if (next) next.click(); return; }
     countNext();
   }
   function mount(container, gameApi) { root = container; api = gameApi; active = true; firstRound = true; lastN = 0; lastItemId = null; lastTheme = null; if (NS.Themes && NS.Themes.resetRotation) NS.Themes.resetRotation(); var child = NS.Guard && NS.Guard.getActiveChild && NS.Guard.getActiveChild(); var childId = child ? child.id : 'default'; if (NS.Audio && NS.Audio.preloadClips) NS.Audio.preloadClips(['num_1', 'num_2', 'num_3', 'num_4', 'num_5', 'num_6', 'num_7', 'num_8', 'num_9', 'num_10', 'hint_next', 'praise_' + childId, 'star5_' + childId]); global.addEventListener('keydown', keydown); makeRound(); }
-  function unmount() { roundToken += 1; if (NS.Audio && NS.Audio.stopSpeech) NS.Audio.stopSpeech(); active = false; clearTimers(); global.removeEventListener('keydown', keydown); if (root) root.innerHTML = ''; root = null; current = null; }
+  function unmount() { roundToken += 1; if (NS.Audio && NS.Audio.stopSpeech) NS.Audio.stopSpeech(); active = false; clearTimers(); starAwardedForRound = false; roundUiReady = false; global.removeEventListener('keydown', keydown); if (root) root.innerHTML = ''; root = null; current = null; }
   function onSettingsChanged() { if (active) { modalUnlockAt = 0; if (NS.Fireworks) NS.Fireworks.stop(); makeRound(); } }
-  NS.Game1 = { mount: mount, unmount: unmount, onSettingsChanged: onSettingsChanged };
+  NS.Game1 = { mount: mount, unmount: unmount, onSettingsChanged: onSettingsChanged, onGuardResume: onGuardResume };
 })(window);
