@@ -384,6 +384,11 @@
     tone(frequency, 0.28, 0.045, 'triangle', 0);
     tone(frequency * 1.5, 0.22, 0.018, 'sine', 0.035);
   }
+  function playChomp(step) {
+    var n = Math.max(1, Math.min(10, step || 1));
+    tone(310 + n * 18, 0.11, 0.065, 'triangle', 0, 510 + n * 20);
+    tone(220 + n * 12, 0.09, 0.045, 'sine', 0.065, 145);
+  }
   function playRoundComplete() {
     [261.63, 329.63, 392].forEach(function (frequency, index) { tone(frequency, 0.65, 0.065, 'triangle', index * 0.12); });
   }
@@ -438,6 +443,7 @@
     speakCount: speakCount,
     playCountNote: playCountNote,
     playSoftChime: playSoftChime,
+    playChomp: playChomp,
     playRoundComplete: playRoundComplete,
     playStarGain: playStarGain,
     playFireworkBurst: playFireworkBurst,

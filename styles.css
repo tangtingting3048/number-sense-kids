@@ -241,9 +241,13 @@ button:focus-visible { outline: 4px solid rgba(255, 178, 64, .55); outline-offse
   .completion-area { flex-direction: column; }
 }
 
-/* Game 2: compact buddy/request/plate layout */
-.g2-stage-card { padding: 12px 22px 10px; overflow: hidden; }
+.is-touch-device .kbd-hint { display: none !important; }
+@media (pointer: coarse) { .kbd-hint { display: none !important; } }
+
+/* Game 2: guided three-button feeding and eating theater */
+.g2-stage-card { position: relative; padding: 12px 22px 10px; overflow: hidden; }
 .g2-buddy-row { width: 100%; flex: 0 0 auto; display: grid; grid-template-columns: clamp(78px, 9vw, 112px) minmax(0, 1fr) auto; align-items: center; gap: 12px; }
+.g2-stage-card.is-feasting .g2-buddy-row { display: none; }
 .g2-buddy-avatar { position: relative; width: clamp(78px, 9vw, 112px); height: clamp(78px, 9vw, 112px); display: flex; align-items: center; justify-content: center; }
 .g2-buddy-avatar > svg { width: 100%; height: 100%; filter: drop-shadow(0 7px 5px rgba(72, 90, 112, .14)); }
 .g2-buddy-avatar.is-hinting > svg { animation: g2-buddy-hint .7s ease both; }
@@ -259,6 +263,7 @@ button:focus-visible { outline: 4px solid rgba(255, 178, 64, .55); outline-offse
 .g2-replay-btn { flex: 0 0 auto; width: 40px; height: 40px; padding: 0; border-radius: 50%; background: #fff; box-shadow: 0 3px 0 rgba(224, 163, 67, .18); font-size: 21px; }
 .g2-fed-pill { flex: 0 0 auto; padding: 8px 12px; border-radius: 20px; background: #eaf8ed; color: #4d9a63; font-size: 15px; font-weight: 900; white-space: nowrap; }
 .g2-fed-pill strong { color: #319456; font-size: 25px; }
+.g2-feast-slot { width: 100%; flex: 0 0 auto; display: flex; align-items: center; justify-content: center; }
 .g2-plate { gap: 8px; }
 .g2-plate .five-frame-row { width: min(740px, 100%); }
 .g2-plate .empty-frame-slot { border-color: transparent; background: rgba(255, 255, 255, .28); }
@@ -267,17 +272,30 @@ button:focus-visible { outline: 4px solid rgba(255, 178, 64, .55); outline-offse
 .g2-plate .empty-frame-slot.is-target-guide::after { opacity: 1; background: rgba(255, 176, 60, .55); }
 .g2-ghost-food { position: absolute; inset: 7%; display: flex; align-items: center; justify-content: center; opacity: .2; pointer-events: none; }
 .g2-ghost-food svg { width: 100%; height: 100%; filter: grayscale(.2); }
-.g2-food-slot { background: rgba(255, 255, 255, .2); }
+.g2-food-slot { position: relative; overflow: visible; background: rgba(255, 255, 255, .2); }
 .g2-food-slot.is-overflow-item { outline: 4px solid rgba(241, 112, 103, .78); outline-offset: -4px; animation: g2-overflow-wiggle 1.1s ease-in-out infinite; }
-.g2-action-bar { width: 100%; flex: 0 0 auto; display: flex; justify-content: center; align-items: center; gap: 14px; min-height: 76px; }
+.g2-remove-chip { position: absolute; top: -7px; left: -7px; z-index: 3; width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; border-radius: 50%; background: #ee6e6e; color: #fff; font-size: 15px; font-weight: 1000; box-shadow: 0 2px 0 rgba(169, 63, 63, .3); }
+.g2-action-bar { width: 100%; flex: 0 0 auto; display: flex; justify-content: center; align-items: stretch; gap: 14px; min-height: 76px; padding-bottom: 6px; }
 .g2-action-bar.is-hidden { display: none; }
-.g2-feed-btn, .g2-eat-btn { min-height: 62px; border-radius: 22px; font-weight: 1000; box-shadow: 0 6px 0 rgba(57, 170, 91, .2); }
-.g2-feed-btn { display: grid; grid-template-columns: 44px auto; grid-template-rows: 1fr auto; align-items: center; padding: 5px 18px 6px 9px; background: linear-gradient(180deg, #e7f9df, #c6edbf); color: #438a55; font-size: 18px; }
-.g2-btn-icon { grid-row: 1 / 3; width: 42px; height: 42px; }
+.g2-action-btn { position: relative; min-width: 0; flex: 1 1 0; min-height: 76px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 6px 10px; border-radius: 24px; color: #fff; font-weight: 1000; box-shadow: 0 7px 0 rgba(77, 77, 98, .16); transition: transform .12s ease, filter .12s ease, box-shadow .12s ease; }
+.g2-action-btn:hover { filter: brightness(1.04); transform: translateY(-2px); }
+.g2-action-btn:active { transform: translateY(4px); box-shadow: 0 3px 0 rgba(77, 77, 98, .16); }
+.g2-action-main { min-height: 38px; display: flex; align-items: center; justify-content: center; gap: 6px; }
+.g2-feed-btn { background: linear-gradient(180deg, #73d98c, #3bb465); box-shadow: 0 7px 0 #2b9754, 0 11px 20px rgba(43, 151, 84, .2); }
+.g2-less-btn { background: linear-gradient(180deg, #f58b83, #df5f66); box-shadow: 0 7px 0 #bd4a52, 0 11px 20px rgba(189, 74, 82, .18); }
+.g2-eat-btn { background: linear-gradient(180deg, #ffc968, #ee9a32); box-shadow: 0 7px 0 #c97d25, 0 11px 20px rgba(201, 125, 37, .2); }
+.g2-btn-icon { width: 42px; height: 42px; display: flex; align-items: center; justify-content: center; }
 .g2-btn-icon svg { width: 100%; height: 100%; }
-.g2-feed-btn small { color: #72a479; font-size: 12px; text-align: left; }
-.g2-eat-btn { padding: 0 24px; background: linear-gradient(180deg, #ffcf67, #f5a83e); color: #fff; font-size: 21px; box-shadow: 0 6px 0 #db9130, 0 10px 20px rgba(232, 157, 48, .2); }
-.g2-eat-btn.is-ready { animation: pulse-button 1.25s ease-in-out infinite; }
+.g2-op-badge { width: 34px; height: 34px; display: flex; align-items: center; justify-content: center; border-radius: 50%; color: #fff; font-size: 27px; line-height: 1; font-weight: 1000; box-shadow: inset 0 -3px 0 rgba(0,0,0,.16); }
+.g2-op-badge.is-plus { background: #2f9f59; }
+.g2-op-badge.is-minus { background: #bd4650; }
+.g2-eat-emoji { font-size: 39px; line-height: 1; filter: drop-shadow(0 3px 0 rgba(175, 102, 24, .2)); }
+.g2-action-label { display: block; font-size: 18px; line-height: 1.15; white-space: nowrap; }
+.g2-action-label small { display: inline-block; margin-left: 6px; color: rgba(255,255,255,.9); font-size: 12px; font-weight: 900; }
+.g2-action-btn.is-dimmed { opacity: .55; filter: saturate(.72); }
+.g2-action-btn.is-guided { animation: g2-guide-ring 1.25s ease-in-out infinite; }
+.g2-hand-pointer { position: absolute; right: 5px; bottom: -10px; z-index: 4; pointer-events: none; font-size: 25px; filter: drop-shadow(0 2px 0 rgba(88, 68, 28, .2)); animation: g2-hand-bob .75s ease-in-out infinite; }
+.g2-eat-btn.is-ready:not(.is-guided) { animation: pulse-button 1.25s ease-in-out infinite; }
 .g2-feedback { max-width: 100%; text-align: center; }
 .g2-stage-card .completion-area { flex-wrap: nowrap; gap: 10px; }
 .g2-stage-card .summary-banner { min-width: 0; padding: 8px 14px; gap: 8px; }
@@ -286,11 +304,37 @@ button:focus-visible { outline: 4px solid rgba(255, 178, 64, .55); outline-offse
 .g2-stage-card .next-button { padding: 12px 25px; font-size: 20px; white-space: nowrap; }
 .g2-trophy { margin: 0 auto 4px; font-size: 68px; line-height: 1.1; }
 
+.g2-food-slot.is-eaten { background: rgba(255,255,255,.12); border: 3px dashed rgba(255, 180, 76, .44); box-shadow: inset 0 0 0 3px rgba(255,255,255,.18), 0 0 0 2px rgba(255, 191, 87, .14); }
+.g2-food-slot.is-eaten svg { transform: scale(0); opacity: 0; transition: transform .2s ease, opacity .2s ease; }
+.g2-food-slot.is-eaten .count-badge { opacity: 0; transition: opacity .2s ease; }
+.g2-feast-hero { width: 100%; display: flex; align-items: center; justify-content: center; gap: 14px; padding: 10px 0 8px; animation: banner-in .35s ease both; }
+.g2-feast-buddy { position: relative; width: clamp(92px, 11vw, 128px); height: clamp(92px, 11vw, 128px); display: flex; align-items: center; justify-content: center; }
+.g2-feast-buddy > svg { width: 100%; height: 100%; filter: drop-shadow(0 8px 6px rgba(72, 90, 112, .18)); }
+.g2-mouth-chomp { position: absolute; left: 50%; top: 58%; width: 25%; height: 13%; border-radius: 50%; background: #714553; opacity: .2; transform: translate(-50%, -50%) scale(.5); }
+.g2-feast-buddy.is-chomping > svg { animation: g2-chomp-body .24s ease both; }
+.g2-feast-buddy.is-chomping .g2-mouth-chomp { animation: g2-chomp-mouth .24s ease both; }
+.g2-feast-mouth-target { position: absolute; left: 50%; top: 58%; width: 10px; height: 10px; transform: translate(-50%, -50%); opacity: 0; }
+.g2-feast-banner { min-width: 0; display: flex; flex-direction: column; gap: 5px; padding: 11px 16px; border-radius: 22px; background: #fff7d5; border: 3px solid #ffe49a; color: #9b6b2c; text-align: center; }
+.g2-feast-title { font-size: clamp(18px, 2.5vw, 28px); }
+.g2-feast-progress { font-size: 15px; font-weight: 900; }
+.g2-feast-hero.is-full .g2-heart { animation: g2-heart-float 1.8s ease-in-out infinite; }
+.g2-feast-hero.is-full .heart-one { left: 0; top: 10%; animation-delay: 0s; }
+.g2-feast-hero.is-full .heart-two { right: -3%; top: 24%; animation-delay: .45s; }
+.g2-feast-hero.is-full .heart-three { left: 44%; top: -8%; animation-delay: .9s; }
+.g2-flying-food { position: absolute; z-index: 20; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; pointer-events: none; transition: transform .26s cubic-bezier(.35, .05, .45, 1), opacity .26s ease; }
+.g2-flying-food svg { width: 100%; height: 100%; }
+.g2-crumb-sparkle { position: absolute; left: 50%; top: 58%; z-index: 3; width: 8px; height: 8px; border-radius: 50%; background: #ffd45f; pointer-events: none; animation: g2-crumb-fly .45s ease-out both; }
+
 @keyframes g2-buddy-hint { 0%,100% { transform: rotate(0) translateY(0); } 25% { transform: rotate(-5deg) translateY(-5px); } 75% { transform: rotate(5deg) translateY(-5px); } }
 @keyframes g2-buddy-eat { from { transform: translateY(0) rotate(-3deg); } to { transform: translateY(-8px) rotate(3deg); } }
 @keyframes g2-heart-float { 0% { opacity: 0; transform: translateY(8px) scale(.65) rotate(-12deg); } 25%,70% { opacity: 1; } 100% { opacity: 0; transform: translateY(-32px) scale(1.15) rotate(12deg); } }
 @keyframes g2-guide-fade { 0%,100% { opacity: .58; } 50% { opacity: 1; } }
 @keyframes g2-overflow-wiggle { 0%,100% { transform: rotate(0); } 50% { transform: rotate(3deg); } }
+@keyframes g2-guide-ring { 0%,100% { box-shadow: 0 7px 0 rgba(77,77,98,.16), 0 0 0 0 rgba(255, 205, 73, .78); } 50% { box-shadow: 0 7px 0 rgba(77,77,98,.16), 0 0 0 9px rgba(255, 205, 73, .02), 0 0 24px 8px rgba(255, 190, 53, .72); } }
+@keyframes g2-hand-bob { 0%,100% { transform: translateY(0) rotate(-8deg); } 50% { transform: translateY(-6px) rotate(3deg); } }
+@keyframes g2-chomp-body { 0%,100% { transform: scale(1) rotate(0); } 45% { transform: scale(1.08,.94) rotate(-3deg); } 75% { transform: scale(.96,1.04) rotate(3deg); } }
+@keyframes g2-chomp-mouth { 0%,100% { opacity: .2; transform: translate(-50%,-50%) scale(.5); } 45% { opacity: .95; transform: translate(-50%,-50%) scale(1.25,.7); } 75% { opacity: .45; transform: translate(-50%,-50%) scale(.8); } }
+@keyframes g2-crumb-fly { from { opacity: 1; transform: translate(0,0) scale(1); } to { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(.1); } }
 
 @media (max-width: 760px) {
   .g2-stage-card { min-height: 0; padding: 9px 10px 8px; }
@@ -304,10 +348,20 @@ button:focus-visible { outline: 4px solid rgba(255, 178, 64, .55); outline-offse
   .g2-fed-pill strong { font-size: 20px; }
   .g2-plate .five-frame-row { padding: 6px 6px; gap: 4px; border-radius: 18px; }
   .g2-plate .frame-cell { max-width: 62px; max-height: 62px; }
-  .g2-action-bar { min-height: 68px; gap: 7px; }
-  .g2-feed-btn { grid-template-columns: 34px auto; padding: 4px 9px 4px 5px; font-size: 15px; }
-  .g2-btn-icon { width: 32px; height: 32px; }
-  .g2-eat-btn { padding: 0 12px; font-size: 16px; }
+  .g2-action-bar { display: grid; grid-template-columns: 1.12fr 1fr 1.12fr; gap: 6px; min-height: 68px; }
+  .g2-action-btn { min-height: 68px; padding: 4px 3px; border-radius: 17px; }
+  .g2-action-main { min-height: 31px; gap: 3px; }
+  .g2-btn-icon { width: 30px; height: 30px; }
+  .g2-op-badge { width: 27px; height: 27px; font-size: 21px; }
+  .g2-eat-emoji { font-size: 31px; }
+  .g2-action-label { font-size: 13px; }
+  .g2-action-label small { display: none; }
+  .g2-hand-pointer { right: 2px; bottom: -9px; font-size: 20px; }
+  .g2-remove-chip { width: 21px; height: 21px; font-size: 13px; }
+  .g2-feast-hero { gap: 7px; padding: 8px 0 5px; }
+  .g2-feast-banner { padding: 7px 9px; border-width: 2px; }
+  .g2-feast-title { font-size: 16px; }
+  .g2-feast-progress { font-size: 12px; }
   .g2-stage-card .completion-area { gap: 5px; }
   .g2-stage-card .summary-banner { padding: 5px 7px; gap: 4px; }
   .g2-stage-card .summary-number { font-size: 31px; }

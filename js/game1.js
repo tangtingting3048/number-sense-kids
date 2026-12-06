@@ -79,7 +79,7 @@
     root.innerHTML = '<div class="game-heading"><h1>点一点，数出来</h1><div class="prompt-bubble">数感小挑战</div></div>' +
       '<section class="stage-card" aria-live="polite"><div class="stage-top"><p class="question-line">有几' + current.item.unit + current.item.name + '？</p><div class="live-counter" id="live-counter">0</div></div><div class="' + stageClass + '" id="item-stage">' +
       frameRows.join('') +
-      '</div><div class="stage-footer"><div class="hint-bar">拍拍空格键 ⌨️　或　鼠标点一点 🖱️</div><div class="completion-area" aria-live="polite"></div></div></section>';
+      '</div><div class="stage-footer"><div class="hint-bar">' + (NS.isTouchDevice && NS.isTouchDevice() ? '点一点发光的小伙伴，一起数出来吧 👆' : '用鼠标点一点 🖱️　或　拍拍空格键 ⌨️') + '</div><div class="completion-area" aria-live="polite"></div></div></section>';
     Array.prototype.forEach.call(root.querySelectorAll('.item-slot'), function (button) { button.addEventListener('click', function () { this.blur(); if (active) countIndex(Number(this.dataset.index), false); }); });
   }
   function refreshFrameRows() {

@@ -88,7 +88,8 @@
     screen = 'home';
     renderControls();
     var main = global.document.getElementById('main-view');
-    main.innerHTML = '<section class="home-view"><div class="home-heading"><h1>选一个喜欢的小游戏，一起数数吧！</h1><p>每一次点一点，都是一次小小的发现。</p><p class="hint">直接按空格键也可以开始第一关哦</p></div><div class="game-grid"><article class="game-card playable" id="game-card-1"><div class="card-art">' + homeArtOne() + '</div><h2>点一点，数出来</h2><p>点数对应 · 认识总数</p><button type="button" class="cta-button" id="start-game-1">开始玩 ▶</button></article><article class="game-card playable" id="game-card-2"><div class="card-art">' + homeArtTwo() + '</div><h2>喂饱小动物</h2><p>按数取物 · 多了少了</p><button type="button" class="cta-button" id="start-game-2">开始玩 ▶</button></article><article class="game-card future" id="game-card-3"><div class="card-art">' + homeArtThree() + '</div><h2>比多少 · 找好朋友</h2><p>一眼识数 · 比大小</p><div class="coming-badge">第三弹 · 敬请期待</div></article></div><div class="footer-tip">小提示：点一点小伙伴，或按空格键一起数数吧！</div></section>';
+    var footerTip = NS.isTouchDevice && NS.isTouchDevice() ? '小提示：点一点大图标就可以一起玩啦！' : '小提示：用鼠标点一点，或拍空格键一起数数吧！';
+    main.innerHTML = '<section class="home-view"><div class="home-heading"><h1>选一个喜欢的小游戏，一起数数吧！</h1><p>每一次点一点，都是一次小小的发现。</p><p class="hint kbd-hint">直接按空格键也可以开始第一关哦</p></div><div class="game-grid"><article class="game-card playable" id="game-card-1"><div class="card-art">' + homeArtOne() + '</div><h2>点一点，数出来</h2><p>点数对应 · 认识总数</p><button type="button" class="cta-button" id="start-game-1">开始玩 ▶</button></article><article class="game-card playable" id="game-card-2"><div class="card-art">' + homeArtTwo() + '</div><h2>喂饱小动物</h2><p>按数取物 · 多了少了</p><button type="button" class="cta-button" id="start-game-2">开始玩 ▶</button></article><article class="game-card future" id="game-card-3"><div class="card-art">' + homeArtThree() + '</div><h2>比多少 · 找好朋友</h2><p>一眼识数 · 比大小</p><div class="coming-badge">第三弹 · 敬请期待</div></article></div><div class="footer-tip">' + footerTip + '</div></section>';
     var start = global.document.getElementById('start-game-1');
     var card = global.document.getElementById('game-card-1');
     start.onclick = function () { this.blur(); startGame1(); };
@@ -143,6 +144,15 @@
   global.addEventListener('keydown', handleHomeSpace);
   function init() {
     app = global.document.getElementById('app');
+    var isTouchDevice = false;
+    try {
+      isTouchDevice = (global.matchMedia && global.matchMedia('(pointer: coarse)').matches) ||
+        ('ontouchstart' in global && (global.navigator.maxTouchPoints || 0) > 0 && global.innerWidth <= 1024);
+    } catch (error) {}
+    NS.isTouchDevice = function () { return isTouchDevice; };
+    if (global.document && global.document.body) {
+      global.document.body.classList.toggle('is-touch-device', isTouchDevice);
+    }
     loadSettings();
     renderShell();
     renderHome();
