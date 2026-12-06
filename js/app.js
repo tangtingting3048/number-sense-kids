@@ -71,6 +71,7 @@
     var switcher = global.document.getElementById('child-switcher');
     if (sound) sound.onclick = function () {
       this.blur();
+      if (NS.Audio && NS.Audio.unlock) NS.Audio.unlock();
       settings.muted = !settings.muted;
       if (NS.Audio) NS.Audio.setMuted(settings.muted);
       saveSettings();
@@ -93,6 +94,7 @@
     card.onclick = function (event) { if (event.target.closest('button')) return; startGame1(); };
   }
   function startGame1() {
+    if (NS.Audio && NS.Audio.unlock) NS.Audio.unlock();
     if (NS.Guard && NS.Guard.isBlockingInput && NS.Guard.isBlockingInput()) return;
     if (!NS.Guard || !NS.Guard.getActiveChild || !NS.Guard.getActiveChild()) return;
     screen = 'game';

@@ -21,7 +21,11 @@
     renderRound();
     var firstPrompt = '数一数，有几' + current.item.unit + current.item.name + '呢？点一点，或者拍空格键吧！';
     var nextPrompt = '数一数，有几' + current.item.unit + current.item.name + '吧！';
-    if (NS.Audio) NS.Audio.speak(firstRound ? firstPrompt : nextPrompt);
+    if (NS.Audio && NS.Audio.playClipSequence) {
+      NS.Audio.playClipSequence(firstRound ? ['ask_' + current.item.id, 'hint_start'] : ['ask_' + current.item.id], firstRound ? firstPrompt : nextPrompt);
+    } else if (NS.Audio) {
+      NS.Audio.speak(firstRound ? firstPrompt : nextPrompt);
+    }
     firstRound = false;
   }
   function itemRows() {
@@ -52,6 +56,7 @@
     }
   }
   function countIndex(index, fromSpace) {
+    if (NS.Audio && NS.Audio.unlock) NS.Audio.unlock();
     if (NS.Guard && NS.Guard.isBlockingInput && NS.Guard.isBlockingInput()) return;
     if (!active || !current || complete || current.counts[index]) {
       if (!complete && current && current.counts[index]) replayIndex(index);
@@ -79,6 +84,7 @@
     }
   }
   function replayIndex(index) {
+    if (NS.Audio && NS.Audio.unlock) NS.Audio.unlock();
     var slot = root && root.querySelector('[data-index="' + index + '"]');
     if (!slot || !current || !current.counts[index]) return;
     slot.classList.remove('replay'); void slot.offsetWidth; slot.classList.add('replay');
@@ -101,6 +107,13 @@
         if (api && api.awardStar) api.awardStar();
         var child = NS.Guard && NS.Guard.getActiveChild && NS.Guard.getActiveChild();
         var praise = child ? child.name + '太棒啦！' : '太棒啦！';
+        var praiseText = '一共' + NS.Themes.formatChineseCount(current.target, current.item) + '！' + praise;
+        var praiseClips = [
+          'total_prefix',
+          current.target === 2 ? 'num_liang' : 'num_' + current.target,
+          'item_' + current.item.id,
+          'praise_' + (child ? child.id : 'default')
+        ];
         var afterPraise = function () {
           later(function () {
             if (!active || !current || token !== roundToken) return;
@@ -109,19 +122,21 @@
             } else {
               showNextButton();
               completionAt = Date.now() - 600;
-              if (NS.Audio) NS.Audio.speak('点鼠标或者按空格键到下一题哦！');
+              if (NS.Audio && NS.Audio.playClip) NS.Audio.playClip('hint_next', '点鼠标或者按空格键到下一题哦！');
             }
           }, 280);
         };
-        if (NS.Audio) {
-          NS.Audio.speak('一共' + NS.Themes.formatChineseCount(current.target, current.item) + '！' + praise, { fallbackMs: 4500, mutedDelayMs: 900, onEnd: afterPraise });
+        if (NS.Audio && NS.Audio.playClipSequence) {
+          NS.Audio.playClipSequence(praiseClips, praiseText, { fallbackMs: 7000, mutedDelayMs: 900, onEnd: afterPraise });
+        } else if (NS.Audio) {
+          NS.Audio.speak(praiseText, { fallbackMs: 7000, mutedDelayMs: 900, onEnd: afterPraise });
         } else {
           afterPraise();
         }
       }, 300);
     };
     if (NS.Audio) {
-      NS.Audio.speakCount(finalCount, { fallbackMs: 1300, mutedDelayMs: 450, onEnd: runSummary });
+      NS.Audio.speakCount(finalCount, { fallbackMs: 2200, mutedDelayMs: 450, onEnd: runSummary });
     } else {
       runSummary();
     }
@@ -130,7 +145,11 @@
     if (!active || !root || !complete) return;
     if (root.querySelector('.next-button')) return;
     var button = global.document.createElement('button'); button.type = 'button'; button.className = 'next-button'; button.textContent = '下一题 ▶';
-    button.addEventListener('click', function () { this.blur(); makeRound(); });
+    button.addEventListener('click', function () {
+      this.blur();
+      if (NS.Audio && NS.Audio.unlock) NS.Audio.unlock();
+      makeRound();
+    });
     var completionArea = root.querySelector('.completion-area');
     if (completionArea) completionArea.appendChild(button);
   }
@@ -138,8 +157,9 @@
     if (!active || !root) return;
     if (NS.Fireworks) NS.Fireworks.launch(4500);
     var child = NS.Guard && NS.Guard.getActiveChild && NS.Guard.getActiveChild();
-    var childName = child ? child.name : '你';
-    if (NS.Audio) NS.Audio.speak('哇！' + childName + '集满五颗大星星啦！放彩色礼花咯！你真棒！');
+    var childName = child ? child.name : '';
+    var celebText = '哇！' + childName + '集满五颗大星星啦！放彩色礼花咯！你真棒！';
+    if (NS.Audio && NS.Audio.playClip) NS.Audio.playClip('star5_' + (child ? child.id : 'default'), celebText);
     var heading = (child ? child.name + '，' : '') + '集满 5 颗大星星啦！';
     var backdrop = global.document.createElement('div'); backdrop.className = 'modal-backdrop'; backdrop.innerHTML = '<div class="grand-modal" role="dialog" aria-modal="true"><svg class="trophy-art" viewBox="0 0 220 150" xmlns="http://www.w3.org/2000/svg" aria-label="五颗星星奖杯"><path d="M74 100h72v18H74z" fill="#f2b93f"/><path d="M60 118h100v15H60z" rx="7" fill="#ffd864"/><path d="M87 29h46v60c0 23-46 23-46 0z" fill="#ffd04b" stroke="#eea82e" stroke-width="4"/><path d="M87 42H58c0 38 23 38 31 31M133 42h29c0 38-23 38-31 31" fill="none" stroke="#f4b839" stroke-width="10" stroke-linecap="round"/><path d="m110 43 5 10 11 1-8 7 3 11-11-6-10 6 3-11-8-7 11-1z" fill="#fff9c2"/><path d="m46 24 4 7 8 1-6 5 2 8-8-4-7 4 2-8-6-5 8-1zm136 0 4 7 8 1-6 5 2 8-8-4-7 4 2-8-6-5 8-1z" fill="#ffd044"/><circle cx="92" cy="83" r="4" fill="#f6ab36"/><circle cx="128" cy="83" r="4" fill="#f6ab36"/></svg><h2>' + heading + '</h2><p>你是数数小明星，彩色礼花为你绽放！</p><div class="modal-actions"><button class="play-again" type="button" disabled>再玩一轮 🎉</button><button class="go-home" type="button" disabled>休息眼睛 · 回首页 👀</button></div></div>';
     root.appendChild(backdrop);
@@ -149,6 +169,7 @@
   }
   function resetAndLeave(playAgain) { roundToken += 1; if (NS.Audio && NS.Audio.stopSpeech) NS.Audio.stopSpeech(); if (api && api.resetStars) api.resetStars(); if (NS.Fireworks) NS.Fireworks.stop(); if (playAgain) makeRound(); else if (api && api.goHome) api.goHome(); }
   function keydown(event) {
+    if (NS.Audio && NS.Audio.unlock) NS.Audio.unlock();
     if (NS.Guard && NS.Guard.isBlockingInput && NS.Guard.isBlockingInput()) return;
     if (!active || event.code !== 'Space') return;
     var target = event.target;

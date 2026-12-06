@@ -8,7 +8,22 @@
   var speakToken = 0;
   var activeUtterance = null;
   var fallbackTimer = null;
+  var voicePlayer = null;
+  var voicePlaying = false;
+  var audioUnlocked = false;
+  var silentBufferPlayed = false;
+  var SILENT_WAV = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
   var chineseDigits = ['零', '一', '二', '三', '四', '五', '六', '七', '八', '九', '十'];
+
+  try {
+    if (global.Audio) {
+      voicePlayer = new global.Audio();
+      voicePlayer.preload = 'auto';
+      voicePlayer.playsInline = true;
+      voicePlayer.setAttribute('playsinline', '');
+      voicePlayer.setAttribute('webkit-playsinline', '');
+    }
+  } catch (error) { voicePlayer = null; }
 
   function voiceLabel(item) {
     return String((item && item.name) || '') + ' ' + String((item && item.voiceURI) || '');
@@ -64,6 +79,31 @@
     } catch (error) { return null; }
   }
 
+  function unlock() {
+    var ctx = getContext();
+    if (ctx && !silentBufferPlayed) {
+      try {
+        var buffer = ctx.createBuffer(1, 1, 22050);
+        var source = ctx.createBufferSource();
+        source.buffer = buffer;
+        source.connect(ctx.destination);
+        source.start(0);
+        silentBufferPlayed = true;
+      } catch (error) {}
+    }
+    if (!audioUnlocked && voicePlayer && !voicePlaying) {
+      try {
+        voicePlayer.src = SILENT_WAV;
+        var promise = voicePlayer.play();
+        if (promise && promise.then) {
+          promise.then(function () { audioUnlocked = true; }, function () {});
+        } else {
+          audioUnlocked = true;
+        }
+      } catch (error) {}
+    }
+  }
+
   function isBrightVoice() {
     if (!voice) return false;
     return voiceScore >= 80 && /(Google|Natural|Neural|Online)/i.test(voiceLabel(voice));
@@ -80,17 +120,33 @@
     }
   }
 
+  function cancelVoicePlayback() {
+    voicePlaying = false;
+    if (!voicePlayer) return;
+    voicePlayer.onended = null;
+    voicePlayer.onerror = null;
+    try { voicePlayer.pause(); } catch (error) {}
+  }
+
+  function cancelSpeechPlayback() {
+    activeUtterance = null;
+    try { if (global.speechSynthesis) global.speechSynthesis.cancel(); } catch (error) {}
+  }
+
   function stopSpeech() {
     speakToken += 1;
     clearFallback();
     activeUtterance = null;
-    try { if (global.speechSynthesis) global.speechSynthesis.cancel(); } catch (error) {}
+    cancelVoicePlayback();
+    cancelSpeechPlayback();
   }
 
   function speak(text, options) {
     speakToken += 1;
     var token = speakToken;
     clearFallback();
+    cancelVoicePlayback();
+    cancelSpeechPlayback();
     var onEnd = options && options.onEnd;
     var done = false;
     function finish() {
@@ -105,7 +161,7 @@
       if (muted && global.speechSynthesis) {
         try { global.speechSynthesis.cancel(); } catch (error) {}
       }
-      if (onEnd) global.setTimeout(finish, options && options.mutedDelayMs ? options.mutedDelayMs : 400);
+      if (onEnd) fallbackTimer = global.setTimeout(finish, options && options.mutedDelayMs ? options.mutedDelayMs : 400);
       return;
     }
     try {
@@ -121,14 +177,97 @@
       utterance.onerror = finish;
       var timeoutMs = (options && options.fallbackMs) || Math.max(1400, Math.min(6000, String(text).length * 320 + 1000));
       fallbackTimer = global.setTimeout(finish, timeoutMs);
-      global.speechSynthesis.cancel();
       global.speechSynthesis.speak(utterance);
     } catch (error) {
       finish();
     }
   }
 
-  function speakCount(n, options) { speak(chineseDigits[n] || String(n), options); }
+  function playClipSequence(clipIds, fallbackText, options) {
+    var list = Array.isArray(clipIds) ? clipIds.filter(Boolean) : [clipIds].filter(Boolean);
+    speakToken += 1;
+    var token = speakToken;
+    clearFallback();
+    cancelSpeechPlayback();
+    var onEnd = options && options.onEnd;
+    var done = false;
+    var index = 0;
+
+    function finish() {
+      if (done || token !== speakToken) return;
+      done = true;
+      clearFallback();
+      activeUtterance = null;
+      cancelVoicePlayback();
+      if (onEnd) onEnd();
+    }
+
+    function finishAfterDelay(delay) {
+      fallbackTimer = global.setTimeout(function () { finish(); }, delay);
+    }
+
+    function fallbackToTts() {
+      if (token !== speakToken || done) return;
+      clearFallback();
+      cancelVoicePlayback();
+      if (!global.speechSynthesis || !global.SpeechSynthesisUtterance) {
+        finishAfterDelay((options && options.mutedDelayMs) || 450);
+      } else if (index === 0) {
+        speak(fallbackText, options);
+      } else {
+        finish();
+      }
+    }
+
+    function next() {
+      if (token !== speakToken || done) return;
+      clearFallback();
+      index += 1;
+      if (index >= list.length) {
+        finish();
+        return;
+      }
+      playCurrent();
+    }
+
+    function playCurrent() {
+      if (token !== speakToken || done || !voicePlayer) return;
+      voicePlayer.src = 'audio/' + list[index] + '.mp3';
+      voicePlayer.onended = next;
+      voicePlayer.onerror = fallbackToTts;
+      voicePlaying = true;
+      fallbackTimer = global.setTimeout(finish, (options && options.fallbackMs) || 6500);
+      try {
+        var promise = voicePlayer.play();
+        if (promise && promise.catch) {
+          promise.catch(function () {
+            if (token !== speakToken || done) return;
+            fallbackToTts();
+          });
+        }
+      } catch (error) {
+        fallbackToTts();
+      }
+    }
+
+    if (muted) {
+      cancelVoicePlayback();
+      cancelSpeechPlayback();
+      if (onEnd) finishAfterDelay((options && options.mutedDelayMs) || 400);
+      return;
+    }
+    if (!voicePlayer || !list.length) {
+      speak(fallbackText, options);
+      return;
+    }
+    playCurrent();
+  }
+
+  function playClip(clipId, fallbackText, options) {
+    playClipSequence([clipId], fallbackText, options);
+  }
+
+  function speakCount(n, options) { playClip('num_' + n, chineseDigits[n] || String(n), options); }
 
   function tone(frequency, duration, volume, type, when, endFrequency) {
     var ctx = getContext();
@@ -184,7 +323,7 @@
   function setMuted(value) {
     muted = !!value;
     if (muted) {
-      try { if (global.speechSynthesis) global.speechSynthesis.cancel(); } catch (error) {}
+      stopSpeech();
     }
   }
   function getVoiceInfo() {
@@ -198,7 +337,28 @@
     return Object.freeze ? Object.freeze(info) : info;
   }
 
+  function registerUnlockListeners() {
+    var events = ['touchstart', 'pointerdown', 'click', 'keydown'];
+    var targets = [global.document, global];
+    targets.forEach(function (target) {
+      if (!target || !target.addEventListener) return;
+      events.forEach(function (eventName) {
+        try {
+          target.addEventListener(eventName, unlock, { capture: true, passive: true });
+        } catch (error) {
+          target.addEventListener(eventName, unlock, true);
+        }
+      });
+    });
+    if (global.document && global.document.addEventListener) {
+      global.document.addEventListener('WeixinJSBridgeReady', unlock, false);
+    }
+  }
+
   NS.Audio = {
+    unlock: unlock,
+    playClip: playClip,
+    playClipSequence: playClipSequence,
     speak: speak,
     speakCount: speakCount,
     playCountNote: playCountNote,
@@ -212,4 +372,5 @@
     warm: function () { getContext(); },
     getVoiceInfo: getVoiceInfo
   };
+  registerUnlockListeners();
 })(window);

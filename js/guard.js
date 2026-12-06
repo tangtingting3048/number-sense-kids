@@ -96,6 +96,10 @@
     try { return Number(global.sessionStorage.getItem(BYPASS_KEY) || 0) > Date.now(); } catch (error) { return false; }
   }
   function speak(text) { if (NS.Audio && NS.Audio.speak) NS.Audio.speak(text); }
+  function playVoice(clipId, fallbackText) {
+    if (NS.Audio && NS.Audio.playClip) NS.Audio.playClip(clipId, fallbackText);
+    else speak(fallbackText);
+  }
   function playStarGain() { if (NS.Audio && NS.Audio.playStarGain) NS.Audio.playStarGain(); }
   function svgArt(kind) {
     if (kind === 'opening') return '<svg class="guard-art" viewBox="0 0 220 130" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><circle cx="175" cy="35" r="23" fill="#ffd66b"/><path d="M175 3v-8m31 20 7-5m-68 5-7-5" stroke="#f4b645" stroke-width="5" stroke-linecap="round"/><path d="M35 104q13-45 28 0m-9-25q9-27 18 0m100 25q13-45 28 0m-9-25q9-27 18 0" fill="none" stroke="#67b975" stroke-width="8" stroke-linecap="round"/><path d="M66 67q22-22 44 0" fill="none" stroke="#4f526c" stroke-width="6" stroke-linecap="round"/><path d="M110 67q22-22 44 0" fill="none" stroke="#4f526c" stroke-width="6" stroke-linecap="round"/><path d="M75 68q8 10 16 0m38 0q8 10 16 0" fill="none" stroke="#ff8eac" stroke-width="4" stroke-linecap="round"/></svg>';
@@ -138,7 +142,10 @@
     pickerReturn = returnOverlay || '';
     setOverlay('picker', pickerMarkup(canCancel), 'guard-picker-layer');
     Array.prototype.forEach.call(root.querySelectorAll('.profile-card'), function (button) {
-      button.addEventListener('click', function () { selectChild(this.getAttribute('data-child-id')); });
+      button.addEventListener('click', function () {
+        if (NS.Audio && NS.Audio.unlock) NS.Audio.unlock();
+        selectChild(this.getAttribute('data-child-id'));
+      });
     });
     Array.prototype.forEach.call(root.querySelectorAll('[data-upload-id]'), function (button) {
       button.addEventListener('click', function () {
@@ -207,8 +214,11 @@
     if (!profile) return;
     setOverlay('opening', openingMarkup(profile), 'guard-warm-layer');
     overlayReadyAt = Date.now() + 400;
-    speak(openingCopy(profile));
-    root.querySelector('#opening-ack').addEventListener('click', acknowledgeOpening);
+    playVoice('open_' + profile.id, openingCopy(profile));
+    root.querySelector('#opening-ack').addEventListener('click', function () {
+      if (NS.Audio && NS.Audio.unlock) NS.Audio.unlock();
+      acknowledgeOpening();
+    });
   }
   function acknowledgeOpening() {
     if (Date.now() < overlayReadyAt) return;
@@ -238,8 +248,9 @@
     if (!profile) return;
     setOverlay('warning', warningMarkup(profile), 'guard-warm-layer');
     overlayReadyAt = Date.now() + 400;
-    speak(warningCopy(profile));
+    playVoice('warn10_' + profile.id, warningCopy(profile));
     root.querySelector('#warning-ack').addEventListener('click', function () {
+      if (NS.Audio && NS.Audio.unlock) NS.Audio.unlock();
       if (Date.now() < overlayReadyAt) return;
       clearOverlay();
       notify();
@@ -294,9 +305,15 @@
     updateCooldownText(cooldownFromReload);
     countdownTimer = global.setInterval(function () { updateCooldownText(cooldownFromReload); }, 30000);
     var message = cooldownCopy(profile, cooldownFromReload, Math.max(0, activeRecord().lockedUntil - Date.now()));
-    speak(message);
-    root.querySelector('#switch-child').addEventListener('click', function () { showPicker(true, 'cooldown'); });
-    root.querySelector('#parent-unlock').addEventListener('click', function () { openParentUnlock('cooldown'); });
+    playVoice(cooldownFromReload ? 'cooldown_' + profile.id : 'lock20_' + profile.id, message);
+    root.querySelector('#switch-child').addEventListener('click', function () {
+      if (NS.Audio && NS.Audio.unlock) NS.Audio.unlock();
+      showPicker(true, 'cooldown');
+    });
+    root.querySelector('#parent-unlock').addEventListener('click', function () {
+      if (NS.Audio && NS.Audio.unlock) NS.Audio.unlock();
+      openParentUnlock('cooldown');
+    });
   }
   function curfewCopy(profile) { return (profile ? profile.name + '，' : '') + '现在是晚上啦，小朋友要让眼睛和身体好好休息才能长高高哦，明天再来玩吧，晚安！'; }
   function curfewMarkup(profile) {
@@ -309,8 +326,11 @@
     onForcePause();
     introAcknowledged = false;
     setOverlay('curfew', curfewMarkup(profile), 'guard-night-layer');
-    speak(curfewCopy(profile));
-    root.querySelector('#parent-unlock').addEventListener('click', function () { openParentUnlock('curfew'); });
+    playVoice(profile ? 'night_' + profile.id : 'night_default', curfewCopy(profile));
+    root.querySelector('#parent-unlock').addEventListener('click', function () {
+      if (NS.Audio && NS.Audio.unlock) NS.Audio.unlock();
+      openParentUnlock('curfew');
+    });
   }
   function openParentUnlock(context) {
     if (parentUnlockOpen) return;
