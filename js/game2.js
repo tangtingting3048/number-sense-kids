@@ -188,11 +188,19 @@
     current.plateCapacity = current.target <= 5 ? 5 : 10;
     lastBuddyId = buddyId;
     lastFoodId = foodId;
-    if (NS.Audio && NS.Audio.preloadClips) {
-      NS.Audio.preloadClips(['g2_want_' + current.food.id + '_' + current.target].concat(firstRound ? ['g2_hint_start'] : []));
-    }
     renderRound();
     speakWant();
+    var roundId = roundToken;
+    var isFirst = firstRound;
+    later(function () {
+      if (!active || !current || roundId !== roundToken) return;
+      if (NS.Audio && NS.Audio.preloadClips) {
+        var clips = ['g2_eat_' + childId()];
+        if (isFirst) clips.push('g2_empty', 'g2_few_1', 'g2_many_1');
+        if (api && api.getStars && api.getStars() >= 4) clips.push('star5_' + childId());
+        NS.Audio.preloadClips(clips);
+      }
+    }, 900);
     firstRound = false;
   }
 
@@ -425,9 +433,6 @@
     lastFoodId = null;
     lastSpaceTime = 0;
     roundToken = 0;
-    if (NS.Audio && NS.Audio.preloadClips) {
-      NS.Audio.preloadClips(['num_1', 'num_2', 'num_3', 'num_4', 'num_5', 'num_6', 'num_7', 'num_8', 'num_9', 'num_10', 'hint_next', 'g2_empty', 'g2_few_1', 'g2_few_2', 'g2_many_1', 'g2_many_2', 'g2_zero', 'g2_eat_' + childId(), 'star5_' + childId()]);
-    }
     root.addEventListener('click', handleClick);
     global.addEventListener('keydown', keydown);
     makeRound();

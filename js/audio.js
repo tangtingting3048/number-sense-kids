@@ -10,6 +10,7 @@
   var fallbackTimer = null;
   var voicePlayer = null;
   var preloaded = {};
+  var blobUrlCache = {};
   var voicePlaying = false;
   var pendingAutoplay = null;
   var silentBufferPlayed = false;
@@ -251,7 +252,7 @@
       voicePlayer.onloadedmetadata = null;
       voicePlayer.onplaying = null;
       try { voicePlayer.pause(); } catch (error) {}
-      voicePlayer.src = 'audio/' + list[index] + '.mp3';
+      voicePlayer.src = resolveClipSrc(list[index]);
       voicePlayer.onended = next;
       voicePlayer.onerror = fallbackToTts;
       var syncDurationTimer = function () {
@@ -306,12 +307,31 @@
     playClipSequence([clipId], fallbackText, options);
   }
 
+  function resolveClipSrc(id) {
+    var inline = NS.AudioInline && NS.AudioInline[id];
+    if (!inline) return 'audio/' + id + '.mp3';
+    if (blobUrlCache[id]) return blobUrlCache[id];
+    try {
+      if (global.Blob && global.URL && global.URL.createObjectURL && global.atob) {
+        var comma = inline.indexOf(',');
+        var b64 = comma >= 0 ? inline.slice(comma + 1) : inline;
+        var binary = global.atob(b64);
+        var bytes = new Uint8Array(binary.length);
+        for (var i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
+        var blob = new global.Blob([bytes], { type: 'audio/mpeg' });
+        blobUrlCache[id] = global.URL.createObjectURL(blob);
+        return blobUrlCache[id];
+      }
+    } catch (error) {}
+    return inline;
+  }
+
   function preloadClips(clipIds) {
     if (muted || !global.Audio) return;
     var list = Array.isArray(clipIds) ? clipIds : [clipIds];
     for (var i = 0; i < list.length; i += 1) {
       var id = list[i];
-      if (!id || preloaded[id]) continue;
+      if (!id || preloaded[id] || (NS.AudioInline && NS.AudioInline[id])) continue;
       try {
         var pre = new global.Audio();
         pre.preload = 'auto';
@@ -424,6 +444,7 @@
     stopSpeech: stopSpeech,
     setMuted: setMuted,
     isMuted: function () { return muted; },
+    isInlineClip: function (id) { return !!(NS.AudioInline && NS.AudioInline[id]); },
     warm: function () { getContext(); },
     getVoiceInfo: getVoiceInfo
   };

@@ -37,9 +37,6 @@
     current = { target: randomTarget(), item: NS.Themes.pickRandomItem('all', lastItemId, lastTheme), counts: Array.from({ length: lastN }, function () { return 0; }) };
     var child = NS.Guard && NS.Guard.getActiveChild && NS.Guard.getActiveChild();
     var childId = child ? child.id : 'default';
-    if (NS.Audio && NS.Audio.preloadClips) {
-      NS.Audio.preloadClips(['sum_' + current.item.id + '_' + current.target, 'praise_' + childId, 'hint_next']);
-    }
     lastItemId = current.item.id;
     lastTheme = current.item.theme;
     renderRound();
@@ -50,6 +47,15 @@
     } else if (NS.Audio) {
       NS.Audio.speak(firstRound ? firstPrompt : nextPrompt);
     }
+    var roundId = roundToken;
+    later(function () {
+      if (!active || !current || roundId !== roundToken) return;
+      if (NS.Audio && NS.Audio.preloadClips) {
+        var clips = ['sum_' + current.item.id + '_' + current.target, 'praise_' + childId];
+        if (api && api.getStars && api.getStars() >= 4) clips.push('star5_' + childId);
+        NS.Audio.preloadClips(clips);
+      }
+    }, 900);
     firstRound = false;
   }
   function renderRound() {
@@ -270,7 +276,7 @@
     }
     countNext();
   }
-  function mount(container, gameApi) { root = container; api = gameApi; active = true; firstRound = true; lastN = 0; recentTargets = []; lastItemId = null; lastTheme = null; if (NS.Themes && NS.Themes.resetRotation) NS.Themes.resetRotation(); var child = NS.Guard && NS.Guard.getActiveChild && NS.Guard.getActiveChild(); var childId = child ? child.id : 'default'; if (NS.Audio && NS.Audio.preloadClips) NS.Audio.preloadClips(['num_1', 'num_2', 'num_3', 'num_4', 'num_5', 'num_6', 'num_7', 'num_8', 'num_9', 'num_10', 'hint_next', 'praise_' + childId, 'star5_' + childId]); global.addEventListener('keydown', keydown); makeRound(); }
+  function mount(container, gameApi) { root = container; api = gameApi; active = true; firstRound = true; lastN = 0; recentTargets = []; lastItemId = null; lastTheme = null; if (NS.Themes && NS.Themes.resetRotation) NS.Themes.resetRotation(); global.addEventListener('keydown', keydown); makeRound(); }
   function unmount() { roundToken += 1; if (NS.Audio && NS.Audio.stopSpeech) NS.Audio.stopSpeech(); active = false; clearTimers(); starAwardedForRound = false; roundUiReady = false; recentTargets = []; global.removeEventListener('keydown', keydown); if (root) root.innerHTML = ''; root = null; current = null; }
   function onSettingsChanged() { if (active) { modalUnlockAt = 0; if (NS.Fireworks) NS.Fireworks.stop(); makeRound(); } }
   NS.Game1 = { mount: mount, unmount: unmount, onSettingsChanged: onSettingsChanged, onGuardResume: onGuardResume };
