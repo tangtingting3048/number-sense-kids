@@ -9,6 +9,7 @@
   var activeUtterance = null;
   var fallbackTimer = null;
   var voicePlayer = null;
+  var preloaded = {};
   var voicePlaying = false;
   var pendingAutoplay = null;
   var silentBufferPlayed = false;
@@ -118,6 +119,8 @@
     if (!voicePlayer) return;
     voicePlayer.onended = null;
     voicePlayer.onerror = null;
+    voicePlayer.onloadedmetadata = null;
+    voicePlayer.onplaying = null;
     try { voicePlayer.pause(); } catch (error) {}
   }
 
@@ -188,6 +191,21 @@
     var done = false;
     var index = 0;
 
+    function scheduleSafetyTimeout(ms) {
+      clearFallback();
+      fallbackTimer = global.setTimeout(onSafetyTimeout, ms);
+    }
+
+    function onSafetyTimeout() {
+      if (done || token !== speakToken) return;
+      if (voicePlayer && !voicePlayer.paused && !voicePlayer.ended && voicePlayer.currentTime > 0 &&
+          (!isFinite(voicePlayer.duration) || voicePlayer.currentTime < voicePlayer.duration - 0.15)) {
+        scheduleSafetyTimeout(3000);
+        return;
+      }
+      finish();
+    }
+
     function finish() {
       if (done || token !== speakToken) return;
       done = true;
@@ -227,14 +245,25 @@
 
     function playCurrent() {
       if (token !== speakToken || done || !voicePlayer) return;
+      clearFallback();
       voicePlayer.onended = null;
       voicePlayer.onerror = null;
+      voicePlayer.onloadedmetadata = null;
+      voicePlayer.onplaying = null;
       try { voicePlayer.pause(); } catch (error) {}
       voicePlayer.src = 'audio/' + list[index] + '.mp3';
       voicePlayer.onended = next;
       voicePlayer.onerror = fallbackToTts;
+      var syncDurationTimer = function () {
+        if (done || token !== speakToken || !voicePlayer) return;
+        if (isFinite(voicePlayer.duration) && voicePlayer.duration > 0) {
+          scheduleSafetyTimeout(Math.ceil(voicePlayer.duration * 1000) + 4500);
+        }
+      };
+      voicePlayer.onloadedmetadata = syncDurationTimer;
+      voicePlayer.onplaying = syncDurationTimer;
       voicePlaying = true;
-      fallbackTimer = global.setTimeout(finish, (options && options.fallbackMs) || 6500);
+      scheduleSafetyTimeout((options && options.fallbackMs) || 15000);
       function handlePlayError(err) {
         if (token !== speakToken || done) return;
         if (err && err.name === 'AbortError') return;
@@ -275,6 +304,21 @@
 
   function playClip(clipId, fallbackText, options) {
     playClipSequence([clipId], fallbackText, options);
+  }
+
+  function preloadClips(clipIds) {
+    if (muted || !global.Audio) return;
+    var list = Array.isArray(clipIds) ? clipIds : [clipIds];
+    for (var i = 0; i < list.length; i += 1) {
+      var id = list[i];
+      if (!id || preloaded[id]) continue;
+      try {
+        var pre = new global.Audio();
+        pre.preload = 'auto';
+        pre.src = 'audio/' + id + '.mp3';
+        preloaded[id] = pre;
+      } catch (error) {}
+    }
   }
 
   function speakCount(n, options) { playClip('num_' + n, chineseDigits[n] || String(n), options); }
@@ -367,6 +411,7 @@
 
   NS.Audio = {
     unlock: unlock,
+    preloadClips: preloadClips,
     playClip: playClip,
     playClipSequence: playClipSequence,
     speak: speak,
