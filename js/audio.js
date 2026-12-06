@@ -10,9 +10,8 @@
   var fallbackTimer = null;
   var voicePlayer = null;
   var voicePlaying = false;
-  var audioUnlocked = false;
+  var pendingAutoplay = null;
   var silentBufferPlayed = false;
-  var SILENT_WAV = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
   var chineseDigits = ['零', '一', '二', '三', '四', '五', '六', '七', '八', '九', '十'];
 
   try {
@@ -91,16 +90,10 @@
         silentBufferPlayed = true;
       } catch (error) {}
     }
-    if (!audioUnlocked && voicePlayer && !voicePlaying) {
-      try {
-        voicePlayer.src = SILENT_WAV;
-        var promise = voicePlayer.play();
-        if (promise && promise.then) {
-          promise.then(function () { audioUnlocked = true; }, function () {});
-        } else {
-          audioUnlocked = true;
-        }
-      } catch (error) {}
+    if (pendingAutoplay !== null && !voicePlaying && !muted) {
+      var queued = pendingAutoplay;
+      pendingAutoplay = null;
+      playClipSequence(queued.clipIds, queued.fallbackText, queued.options);
     }
   }
 
@@ -135,6 +128,7 @@
 
   function stopSpeech() {
     speakToken += 1;
+    pendingAutoplay = null;
     clearFallback();
     activeUtterance = null;
     cancelVoicePlayback();
@@ -184,6 +178,7 @@
   }
 
   function playClipSequence(clipIds, fallbackText, options) {
+    pendingAutoplay = null;
     var list = Array.isArray(clipIds) ? clipIds.filter(Boolean) : [clipIds].filter(Boolean);
     speakToken += 1;
     var token = speakToken;
@@ -232,21 +227,36 @@
 
     function playCurrent() {
       if (token !== speakToken || done || !voicePlayer) return;
+      voicePlayer.onended = null;
+      voicePlayer.onerror = null;
+      try { voicePlayer.pause(); } catch (error) {}
       voicePlayer.src = 'audio/' + list[index] + '.mp3';
       voicePlayer.onended = next;
       voicePlayer.onerror = fallbackToTts;
       voicePlaying = true;
       fallbackTimer = global.setTimeout(finish, (options && options.fallbackMs) || 6500);
+      function handlePlayError(err) {
+        if (token !== speakToken || done) return;
+        if (err && err.name === 'AbortError') return;
+        if (err && err.name === 'NotAllowedError') {
+          pendingAutoplay = { clipIds: list.slice(index), fallbackText: fallbackText, options: onEnd ? null : options };
+          if (onEnd) {
+            finishAfterDelay((options && options.mutedDelayMs) || 450);
+          } else {
+            voicePlaying = false;
+            clearFallback();
+          }
+          return;
+        }
+        fallbackToTts();
+      }
       try {
         var promise = voicePlayer.play();
         if (promise && promise.catch) {
-          promise.catch(function () {
-            if (token !== speakToken || done) return;
-            fallbackToTts();
-          });
+          promise.catch(handlePlayError);
         }
       } catch (error) {
-        fallbackToTts();
+        handlePlayError(error);
       }
     }
 

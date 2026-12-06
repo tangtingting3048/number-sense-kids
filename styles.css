@@ -143,6 +143,8 @@ button:focus-visible { outline: 4px solid rgba(255, 178, 64, .55); outline-offse
 .guard-rule-chips span { padding: 6px 9px; border-radius: 16px; background: #fff3c9; color: #b77f2b; font-size: 13px; font-weight: 900; }
 .guard-primary, .guard-secondary { display: block; width: min(340px, 88%); margin: 0 auto; padding: 14px 22px; border-radius: 30px; color: #fff; font-size: 19px; font-weight: 900; box-shadow: 0 6px 0 #38a85c, 0 12px 18px rgba(55, 170, 91, .2); background: linear-gradient(180deg, #79db91, #4abb6b); }
 .guard-secondary { margin-top: 15px; color: #726b8c; background: #f0edf7; box-shadow: 0 5px 0 #d8d0e7; font-size: 16px; }
+.guard-replay-btn { display: block; margin: -7px auto 15px; padding: 8px 15px; border: 0; border-radius: 999px; background: #fff2c9; color: #b77f2b; font-size: 14px; font-weight: 900; box-shadow: 0 3px 0 rgba(224, 163, 67, .18); }
+.guard-replay-btn:hover { filter: brightness(.98); transform: translateY(-1px); }
 .guard-primary:active, .guard-secondary:active { transform: translateY(3px); }
 .guard-primary:disabled { opacity: .72; cursor: default; }
 .promise-stamp { position: absolute; left: 50%; top: 50%; z-index: 2; padding: 12px 18px; border: 3px solid #ff9f55; border-radius: 20px; background: #fff5c9; color: #e48b32; font-size: 20px; font-weight: 1000; box-shadow: 0 8px 0 rgba(224, 144, 54, .22); transform: translate(-50%, -50%) rotate(-5deg); animation: stamp-in .55s cubic-bezier(.2,1.6,.4,1) both; }
@@ -156,6 +158,7 @@ button:focus-visible { outline: 4px solid rgba(255, 178, 64, .55); outline-offse
 .profile-card-wrap { display: flex; min-width: 0; flex-direction: column; align-items: stretch; gap: 7px; }
 .profile-card { min-height: 220px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px; padding: 15px; border: 4px solid rgba(89, 201, 120, .3); border-radius: 28px; background: var(--profile-badge); color: #5e5a87; font-size: 21px; font-weight: 900; box-shadow: 0 8px 0 rgba(89, 201, 120, .18); transition: transform .18s ease, box-shadow .18s ease; }
 .profile-card:hover { transform: translateY(-5px); box-shadow: 0 13px 0 rgba(89, 201, 120, .18); }
+.profile-card.is-recent { border-color: var(--profile-accent); box-shadow: 0 8px 0 rgba(89, 201, 120, .18), 0 0 0 4px rgba(255, 177, 62, .16); }
 .profile-card small { color: #918ba0; font-size: 13px; font-weight: 700; }
 .profile-photo-actions { display: flex; justify-content: center; flex-wrap: wrap; gap: 6px; }
 .photo-action-btn, .photo-reset-btn { padding: 6px 9px; border-radius: 15px; background: #f1edf7; color: #817aa0; font-size: 12px; font-weight: 900; }

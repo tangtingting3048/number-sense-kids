@@ -30,6 +30,7 @@
   var initialized = false;
   var activeOverlay = '';
   var pickerReturn = '';
+  var pickerCanCancel = false;
   var parentUnlockOpen = false;
   var unlockContext = '';
   var introAcknowledged = false;
@@ -134,12 +135,14 @@
     var cards = Object.keys(PROFILES).map(function (id) {
       var profile = PROFILES[id];
       var record = childRecord(id);
-      return '<div class="profile-card-wrap"><button type="button" class="profile-card" data-child-id="' + id + '" style="--profile-accent:' + profile.accent + ';--profile-badge:' + profile.badgeBg + '">' + renderAvatar(profile, false) + '<span>' + profile.name + '</span><small>点这里开始</small></button><div class="profile-photo-actions"><button type="button" class="photo-action-btn" data-upload-id="' + id + '">📷 换照片</button>' + (record.customPhoto ? '<button type="button" class="photo-reset-btn" data-reset-id="' + id + '">恢复卡通</button>' : '') + '</div></div>';
+      var recent = state.activeChildId === id;
+      return '<div class="profile-card-wrap"><button type="button" class="profile-card' + (recent ? ' is-recent' : '') + '" data-child-id="' + id + '" style="--profile-accent:' + profile.accent + ';--profile-badge:' + profile.badgeBg + '">' + renderAvatar(profile, false) + '<span>' + profile.name + '</span><small>' + (recent ? '上次玩过' : '点这里开始') + '</small></button><div class="profile-photo-actions"><button type="button" class="photo-action-btn" data-upload-id="' + id + '">📷 换照片</button>' + (record.customPhoto ? '<button type="button" class="photo-reset-btn" data-reset-id="' + id + '">恢复卡通</button>' : '') + '</div></div>';
     }).join('');
     return '<div class="guard-overlay picker-overlay"><div class="picker-panel" role="dialog" aria-modal="true" aria-labelledby="profile-picker-title"><div class="guard-sparkle" aria-hidden="true"></div><h2 id="profile-picker-title">今天是谁来玩呀？</h2><p>选好自己的小头像，星星和玩耍时间会分开记录哦！</p><div class="profile-grid">' + cards + '</div><p class="privacy-note">🔒 照片只保存在当前设备的浏览器里，不会上传到网络</p>' + (canCancel ? '<button type="button" class="guard-cancel-button" id="picker-cancel">先不换啦</button>' : '') + '<input type="file" id="guard-photo-input" accept="image/*" class="sr-only"></div></div>';
   }
   function showPicker(canCancel, returnOverlay) {
     pickerReturn = returnOverlay || '';
+    pickerCanCancel = canCancel === true;
     setOverlay('picker', pickerMarkup(canCancel), 'guard-picker-layer');
     Array.prototype.forEach.call(root.querySelectorAll('.profile-card'), function (button) {
       button.addEventListener('click', function () {
@@ -199,7 +202,7 @@
     if (!PROFILES[id]) return;
     var changed = state.activeChildId !== id;
     state.activeChildId = id;
-    if (changed) { sessionChildId = id; introAcknowledged = false; }
+    if (!pickerCanCancel || changed) { sessionChildId = id; introAcknowledged = false; }
     saveState();
     notify();
     clearOverlay();
@@ -207,7 +210,7 @@
   }
   function openingCopy(profile) { return profile.name + '，你现在已经是能照顾好自己的大孩子啦！看屏幕太久眼睛会痛，我们先做一个约定，最多玩20分钟，就要让眼睛休息一下哦～说话算话，我们拉钩哦～'; }
   function openingMarkup(profile) {
-    return '<div class="guard-overlay warm-overlay"><div class="guard-panel" role="dialog" aria-modal="true"><div class="guard-kicker">开场护眼小约定</div>' + overlayAvatar(profile) + svgArt('opening') + '<h2>' + profile.name + '，大孩子拉钩约定</h2><div class="guard-rule-chips"><span>👀 10分钟提醒</span><span>⏰ 最多玩20分钟</span><span>🌙 晚上早点休息</span></div><p>' + openingCopy(profile) + '</p><button type="button" class="guard-primary" id="opening-ack">🤙 我是大孩子，拉钩答应！</button></div></div>';
+    return '<div class="guard-overlay warm-overlay"><div class="guard-panel" role="dialog" aria-modal="true"><div class="guard-kicker">开场护眼小约定</div>' + overlayAvatar(profile) + svgArt('opening') + '<h2>' + profile.name + '，大孩子拉钩约定</h2><div class="guard-rule-chips"><span>👀 10分钟提醒</span><span>⏰ 最多玩20分钟</span><span>🌙 晚上早点休息</span></div><p>' + openingCopy(profile) + '</p><button type="button" class="guard-replay-btn" id="opening-replay">🔊 再听一遍</button><button type="button" class="guard-primary" id="opening-ack">🤙 我是大孩子，拉钩答应！</button></div></div>';
   }
   function showOpening() {
     var profile = activeProfile();
@@ -215,6 +218,10 @@
     setOverlay('opening', openingMarkup(profile), 'guard-warm-layer');
     overlayReadyAt = Date.now() + 400;
     playVoice('open_' + profile.id, openingCopy(profile));
+    root.querySelector('#opening-replay').addEventListener('click', function () {
+      if (NS.Audio && NS.Audio.unlock) NS.Audio.unlock();
+      playVoice('open_' + profile.id, openingCopy(profile));
+    });
     root.querySelector('#opening-ack').addEventListener('click', function () {
       if (NS.Audio && NS.Audio.unlock) NS.Audio.unlock();
       acknowledgeOpening();
@@ -225,6 +232,7 @@
     var button = root && root.querySelector('#opening-ack');
     if (!button || button.disabled) return;
     button.disabled = true;
+    if (NS.Audio && NS.Audio.stopSpeech) NS.Audio.stopSpeech();
     playStarGain();
     var stamp = global.document.createElement('div');
     stamp.className = 'promise-stamp';
@@ -388,10 +396,10 @@
   }
   function syncGuards(fromReload) {
     var profile = activeProfile();
+    if (isCurfewTime() && !isCurfewBypassed()) { showCurfew(); return; }
     if (!profile) { showPicker(false); return; }
     var record = activeRecord();
     normalizeExpiredCooldown(record);
-    if (isCurfewTime() && !isCurfewBypassed()) { showCurfew(); return; }
     if (record.lockedUntil > Date.now()) { showCooldownLock(fromReload === true); return; }
     if (parentUnlockOpen || activeOverlay === 'picker' || activeOverlay === 'opening' || activeOverlay === 'warning') return;
     if (!introAcknowledged || sessionChildId !== state.activeChildId) { sessionChildId = state.activeChildId; introAcknowledged = false; showOpening(); return; }
@@ -456,8 +464,13 @@
     global.addEventListener('keydown', keydown);
     timer = global.setInterval(tick, 1000);
     curfewTimer = global.setInterval(function () { syncGuards(true); }, 15000);
-    if (state.activeChildId) { sessionChildId = state.activeChildId; introAcknowledged = false; }
-    syncGuards(true);
+    if (isCurfewTime() && !isCurfewBypassed()) {
+      syncGuards(true);
+      return;
+    }
+    introAcknowledged = false;
+    sessionChildId = null;
+    showPicker(false);
   }
   function isBlockingInput() { return !!activeOverlay || parentUnlockOpen; }
   function getActiveChild() {
