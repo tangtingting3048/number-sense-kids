@@ -2,15 +2,33 @@
   'use strict';
   var NS = global.NumberSense = global.NumberSense || {};
   var root = null; var api = null; var current = null; var active = false;
-  var counted = 0; var complete = false; var lastN = 0; var lastItemId = null; var lastTheme = null; var firstRound = true;
+  var counted = 0; var complete = false; var lastN = 0; var lastItemId = null; var lastTheme = null; var firstRound = true; var recentTargets = [];
   var lastSpaceCountTime = 0; var completionAt = 0; var modalUnlockAt = 0; var timers = []; var roundToken = 0;
   var starAwardedForRound = false; var roundUiReady = false;
   function later(fn, delay) { var id = global.setTimeout(fn, delay); timers.push(id); return id; }
   function clearTimers() { timers.forEach(global.clearTimeout); timers = []; }
   function randomTarget() {
-    var n = Math.floor(Math.random() * 10) + 1;
-    if (n === lastN) n = n === 10 ? 1 : n + 1;
-    lastN = n; return n;
+    var pool;
+    if (firstRound) {
+      pool = [2, 3, 4, 5];
+    } else if (lastN >= 8) {
+      pool = [2, 3, 4, 5];
+    } else if (recentTargets.length >= 2 && recentTargets[recentTargets.length - 1] >= 6 && recentTargets[recentTargets.length - 2] >= 6) {
+      pool = [1, 2, 3, 4, 5];
+    } else {
+      pool = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+    }
+    var candidates = pool.filter(function (value) { return value !== lastN; });
+    if (recentTargets.length >= 2) {
+      var avoid = recentTargets[recentTargets.length - 2];
+      var variedCandidates = candidates.filter(function (value) { return value !== avoid; });
+      if (variedCandidates.length >= 2) candidates = variedCandidates;
+    }
+    var n = candidates[Math.floor(Math.random() * candidates.length)];
+    lastN = n;
+    recentTargets.push(n);
+    if (recentTargets.length > 4) recentTargets.shift();
+    return n;
   }
   function makeRound() {
     roundToken += 1;
@@ -34,23 +52,42 @@
     }
     firstRound = false;
   }
-  function itemRows() {
-    var rows = [];
-    var top = Math.min(5, current.target);
-    rows.push(Array.from({ length: top }, function (_, i) { return i; }));
-    if (current.target > 5) rows.push(Array.from({ length: current.target - 5 }, function (_, i) { return i + 5; }));
-    return rows;
-  }
   function renderRound() {
     if (!root || !current) return;
-    var rows = itemRows();
+    var rowCount = current.target <= 5 ? 1 : 2;
+    var stageClass = rowCount === 2 ? 'item-stage is-ten-frame' : 'item-stage is-five-frame';
     var nextIndex = current.counts.findIndex(function (value) { return !value; });
+    var frameRows = [];
+    for (var r = 0; r < rowCount; r += 1) {
+      var cells = [];
+      for (var c = 0; c < 5; c += 1) {
+        var idx = r * 5 + c;
+        if (idx < current.target) {
+          cells.push('<div class="frame-cell"><button class="item-slot clickable' + (idx === nextIndex ? ' next-target' : '') + '" type="button" data-index="' + idx + '" aria-label="第' + (idx + 1) + '个' + current.item.name + '">' + current.item.svg(idx) + '</button></div>');
+        } else {
+          cells.push('<div class="frame-cell"><div class="empty-frame-slot" aria-hidden="true"></div></div>');
+        }
+      }
+      frameRows.push('<div class="five-frame-row" data-row="' + r + '"><span class="five-complete-pill" aria-hidden="true">满 5 个 ⭐</span>' + cells.join('') + '</div>');
+    }
     root.innerHTML = '<div class="game-heading"><h1>点一点，数出来</h1><div class="prompt-bubble">数感小挑战</div></div>' +
-      '<section class="stage-card" aria-live="polite"><div class="stage-top"><p class="question-line">有几' + current.item.unit + current.item.name + '？</p><div class="live-counter" id="live-counter">0</div></div><div class="item-stage" id="item-stage">' +
-      rows.map(function (row) { return '<div class="item-row">' + row.map(function (index) { return '<button class="item-slot clickable' + (index === nextIndex ? ' next-target' : '') + '" type="button" data-index="' + index + '" aria-label="第' + (index + 1) + '个' + current.item.name + '">' + current.item.svg(index) + '</button>'; }).join('') + '</div>'; }).join('') +
+      '<section class="stage-card" aria-live="polite"><div class="stage-top"><p class="question-line">有几' + current.item.unit + current.item.name + '？</p><div class="live-counter" id="live-counter">0</div></div><div class="' + stageClass + '" id="item-stage">' +
+      frameRows.join('') +
       '</div><div class="stage-footer"><div class="hint-bar">拍拍空格键 ⌨️　或　鼠标点一点 🖱️</div><div class="completion-area" aria-live="polite"></div></div></section>';
     Array.prototype.forEach.call(root.querySelectorAll('.item-slot'), function (button) { button.addEventListener('click', function () { this.blur(); if (active) countIndex(Number(this.dataset.index), false); }); });
   }
+  function refreshFrameRows() {
+    if (!root) return;
+    Array.prototype.forEach.call(root.querySelectorAll('.five-frame-row'), function (rowEl) {
+      var r = Number(rowEl.getAttribute('data-row'));
+      var isComplete = !!current && current.target >= (r + 1) * 5;
+      for (var c = 0; isComplete && c < 5; c += 1) {
+        isComplete = current.counts[r * 5 + c] > 0;
+      }
+      rowEl.classList.toggle('is-five-complete', isComplete);
+    });
+  }
+
   function refreshTargets() {
     if (!root) return;
     var nextIndex = !complete && current ? current.counts.findIndex(function (value) { return !value; }) : -1;
@@ -75,6 +112,7 @@
       if (now - completionAt < 600) return;
     }
     counted += 1; current.counts[index] = counted;
+    refreshFrameRows();
     var slot = root.querySelector('[data-index="' + index + '"]');
     if (!slot) return;
     slot.classList.add('is-counted');
@@ -151,6 +189,7 @@
   }
   function ensureRoundCompleteUi() {
     if (!active || !current || !complete) return;
+    refreshFrameRows();
     Array.prototype.forEach.call(root.querySelectorAll('.item-slot'), function (slot) { slot.classList.add('is-dancing'); });
     var completionArea = root.querySelector('.completion-area');
     if (completionArea && !completionArea.querySelector('.summary-banner')) {
@@ -231,8 +270,8 @@
     }
     countNext();
   }
-  function mount(container, gameApi) { root = container; api = gameApi; active = true; firstRound = true; lastN = 0; lastItemId = null; lastTheme = null; if (NS.Themes && NS.Themes.resetRotation) NS.Themes.resetRotation(); var child = NS.Guard && NS.Guard.getActiveChild && NS.Guard.getActiveChild(); var childId = child ? child.id : 'default'; if (NS.Audio && NS.Audio.preloadClips) NS.Audio.preloadClips(['num_1', 'num_2', 'num_3', 'num_4', 'num_5', 'num_6', 'num_7', 'num_8', 'num_9', 'num_10', 'hint_next', 'praise_' + childId, 'star5_' + childId]); global.addEventListener('keydown', keydown); makeRound(); }
-  function unmount() { roundToken += 1; if (NS.Audio && NS.Audio.stopSpeech) NS.Audio.stopSpeech(); active = false; clearTimers(); starAwardedForRound = false; roundUiReady = false; global.removeEventListener('keydown', keydown); if (root) root.innerHTML = ''; root = null; current = null; }
+  function mount(container, gameApi) { root = container; api = gameApi; active = true; firstRound = true; lastN = 0; recentTargets = []; lastItemId = null; lastTheme = null; if (NS.Themes && NS.Themes.resetRotation) NS.Themes.resetRotation(); var child = NS.Guard && NS.Guard.getActiveChild && NS.Guard.getActiveChild(); var childId = child ? child.id : 'default'; if (NS.Audio && NS.Audio.preloadClips) NS.Audio.preloadClips(['num_1', 'num_2', 'num_3', 'num_4', 'num_5', 'num_6', 'num_7', 'num_8', 'num_9', 'num_10', 'hint_next', 'praise_' + childId, 'star5_' + childId]); global.addEventListener('keydown', keydown); makeRound(); }
+  function unmount() { roundToken += 1; if (NS.Audio && NS.Audio.stopSpeech) NS.Audio.stopSpeech(); active = false; clearTimers(); starAwardedForRound = false; roundUiReady = false; recentTargets = []; global.removeEventListener('keydown', keydown); if (root) root.innerHTML = ''; root = null; current = null; }
   function onSettingsChanged() { if (active) { modalUnlockAt = 0; if (NS.Fireworks) NS.Fireworks.stop(); makeRound(); } }
   NS.Game1 = { mount: mount, unmount: unmount, onSettingsChanged: onSettingsChanged, onGuardResume: onGuardResume };
 })(window);
