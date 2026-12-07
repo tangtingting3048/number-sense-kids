@@ -222,14 +222,19 @@
   }
   function playHintAudio() {
     var clip = current.mode === 'less' ? 'g3_hint_less' : (current.mode === 'equal' ? 'g3_hint_equal' : 'g3_hint_more');
-    var text = current.mode === 'equal' ? '手拉手以后发现一样多，点下面的一样多！' : (current.mode === 'less' ? '看看哪一排小伙伴比较少。' : '看看哪一排还有多出来的小伙伴。');
+    var text = current.mode === 'equal' ? '排整齐比一比，两排是不是一样多呢？' : (current.mode === 'less' ? '排整齐比一比，哪一排更少呢？' : '排整齐比一比，哪一排更多呢？');
+    if (NS.Audio && NS.Audio.playClip) NS.Audio.playClip(clip, text);
+  }
+  function playWrongAudio() {
+    var clip = current.expectedAnswer === 'equal' ? 'g3_wrong_equal' : (current.mode === 'less' ? 'g3_wrong_less' : 'g3_wrong_more');
+    var text = current.expectedAnswer === 'equal' ? '不对哦，再看一下，是不是两排都一样多呢？' : (current.mode === 'less' ? '不对哦，再看看吧，这次要找更少的。' : '不对哦，再看一下，这次要找更多的。');
     if (NS.Audio && NS.Audio.playClip) NS.Audio.playClip(clip, text);
   }
   function triggerHint() {
     if (NS.Audio && NS.Audio.unlock) NS.Audio.unlock();
     if (NS.Guard && NS.Guard.isBlockingInput && NS.Guard.isBlockingInput()) return;
     if (!active || !current || complete || showPairing || pairingAnim) return;
-    feedback = current.mode === 'equal' ? '一样多就点下面 ⚖️，先让小伙伴手拉手吧！' : '让小伙伴手拉手找朋友，看看谁还有多出来的！';
+    feedback = current.mode === 'equal' ? '排整齐比一比，两排是不是一样多呢？' : (current.mode === 'less' ? '排整齐比一比，哪一排更少呢？' : '排整齐比一比，哪一排更多呢？');
     renderArenaState();
     playHintAudio();
     revealPairing(roundToken, true);
@@ -248,9 +253,9 @@
         later(function () { if (tapped.parentNode) tapped.classList.remove('g3-wrong-shake'); }, 420);
       }
       if (NS.Audio && NS.Audio.playSoftChime) NS.Audio.playSoftChime(1);
-      feedback = current.expectedAnswer === 'equal' ? '每个小伙伴都有好朋友哦，它们一样多！点下面「一样多！」吧 ⚖️' : (current.mode === 'less' ? '手拉手找好朋友啦！看看哪一排小伙伴比较少？' : '手拉手找好朋友啦！看看哪一排还有多出来的小伙伴？');
+      feedback = current.expectedAnswer === 'equal' ? '不对哦，再看一下，是不是两排都一样多呢？' : (current.mode === 'less' ? '不对哦，再看看吧，这次要找更少的。' : '不对哦，再看一下，这次要找更多的。');
       renderArenaState();
-      playHintAudio();
+      playWrongAudio();
       revealPairing(token, false);
       return;
     }
