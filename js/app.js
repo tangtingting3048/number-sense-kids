@@ -10,7 +10,7 @@
   var GAMES = {
     game1: { title: '点一点，数出来', available: true },
     game2: { title: '喂饱小动物', available: true },
-    game3: { title: '比多少 · 找好朋友', available: false }
+    game3: { title: '比多少 · 找好朋友', available: true }
   };
   var mascot = '<svg class="brand-mascot" viewBox="0 0 60 60" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><circle cx="30" cy="33" r="22" fill="#ffe272"/><path d="M17 18 11 7l14 7m18 4 6-11-14 7" fill="#ffca4a"/><circle cx="23" cy="31" r="4" fill="#4a4254"/><circle cx="37" cy="31" r="4" fill="#4a4254"/><path d="M27 39q3 4 6 0" fill="none" stroke="#c87850" stroke-width="3" stroke-linecap="round"/></svg>';
 
@@ -89,7 +89,7 @@
     renderControls();
     var main = global.document.getElementById('main-view');
     var footerTip = NS.isTouchDevice && NS.isTouchDevice() ? '小提示：点一点大图标就可以一起玩啦！' : '小提示：用鼠标点一点，或拍空格键一起数数吧！';
-    main.innerHTML = '<section class="home-view"><div class="home-heading"><h1>选一个喜欢的小游戏，一起数数吧！</h1><p>每一次点一点，都是一次小小的发现。</p><p class="hint kbd-hint">直接按空格键也可以开始第一关哦</p></div><div class="game-grid"><article class="game-card playable" id="game-card-1"><div class="card-art">' + homeArtOne() + '</div><h2>点一点，数出来</h2><p>点数对应 · 认识总数</p><button type="button" class="cta-button" id="start-game-1">开始玩 ▶</button></article><article class="game-card playable" id="game-card-2"><div class="card-art">' + homeArtTwo() + '</div><h2>喂饱小动物</h2><p>按数取物 · 多了少了</p><button type="button" class="cta-button" id="start-game-2">开始玩 ▶</button></article><article class="game-card future" id="game-card-3"><div class="card-art">' + homeArtThree() + '</div><h2>比多少 · 找好朋友</h2><p>一眼识数 · 比大小</p><div class="coming-badge">第三弹 · 敬请期待</div></article></div><div class="footer-tip">' + footerTip + '</div></section>';
+    main.innerHTML = '<section class="home-view"><div class="home-heading"><h1>选一个喜欢的小游戏，一起数数吧！</h1><p>每一次点一点，都是一次小小的发现。</p><p class="hint kbd-hint">直接按空格键也可以开始第一关哦</p></div><div class="game-grid"><article class="game-card playable" id="game-card-1"><div class="card-art">' + homeArtOne() + '</div><h2>点一点，数出来</h2><p>点数对应 · 认识总数</p><button type="button" class="cta-button" id="start-game-1">开始玩 ▶</button></article><article class="game-card playable" id="game-card-2"><div class="card-art">' + homeArtTwo() + '</div><h2>喂饱小动物</h2><p>按数取物 · 多了少了</p><button type="button" class="cta-button" id="start-game-2">开始玩 ▶</button></article><article class="game-card playable" id="game-card-3"><div class="card-art">' + homeArtThree() + '</div><h2>比多少 · 找好朋友</h2><p>一眼识数 · 比大小</p><button type="button" class="cta-button" id="start-game-3">开始玩 ▶</button></article></div><div class="footer-tip">' + footerTip + '</div></section>';
     var start = global.document.getElementById('start-game-1');
     var card = global.document.getElementById('game-card-1');
     start.onclick = function () { this.blur(); startGame1(); };
@@ -98,6 +98,10 @@
     var cardTwo = global.document.getElementById('game-card-2');
     startTwo.onclick = function () { this.blur(); startGame2(); };
     cardTwo.onclick = function (event) { if (event.target.closest('button')) return; startGame2(); };
+    var startThree = global.document.getElementById('start-game-3');
+    var cardThree = global.document.getElementById('game-card-3');
+    startThree.onclick = function () { this.blur(); startGame3(); };
+    cardThree.onclick = function (event) { if (event.target.closest('button')) return; startGame3(); };
   }
   function startGame1() {
     if (NS.Audio && NS.Audio.unlock) NS.Audio.unlock();
@@ -122,9 +126,21 @@
     main.innerHTML = '<section class="game-view" id="game2-container"></section>';
     if (NS.Game2) NS.Game2.mount(global.document.getElementById('game2-container'), { getStars: getStars, awardStar: awardStar, resetStars: resetStars, goHome: goHome });
   }
+  function startGame3() {
+    if (NS.Audio && NS.Audio.unlock) NS.Audio.unlock();
+    if (NS.Guard && NS.Guard.isBlockingInput && NS.Guard.isBlockingInput()) return;
+    if (!NS.Guard || !NS.Guard.getActiveChild || !NS.Guard.getActiveChild()) return;
+    screen = 'game';
+    activeGame = 'game3';
+    renderControls();
+    var main = global.document.getElementById('main-view');
+    main.innerHTML = '<section class="game-view" id="game3-container"></section>';
+    if (NS.Game3) NS.Game3.mount(global.document.getElementById('game3-container'), { getStars: getStars, awardStar: awardStar, resetStars: resetStars, goHome: goHome });
+  }
   function goHome() {
     if (NS.Game1) NS.Game1.unmount();
     if (NS.Game2) NS.Game2.unmount();
+    if (NS.Game3) NS.Game3.unmount();
     if (NS.Audio && NS.Audio.stopSpeech) NS.Audio.stopSpeech();
     if (NS.Fireworks) NS.Fireworks.stop();
     activeGame = null;
@@ -163,9 +179,10 @@
         if (screen !== 'game') return;
         if (activeGame === 'game1' && NS.Game1 && NS.Game1.onGuardResume) NS.Game1.onGuardResume();
         if (activeGame === 'game2' && NS.Game2 && NS.Game2.onGuardResume) NS.Game2.onGuardResume();
+        if (activeGame === 'game3' && NS.Game3 && NS.Game3.onGuardResume) NS.Game3.onGuardResume();
       }
     });
   }
   if (global.document.readyState === 'loading') global.document.addEventListener('DOMContentLoaded', init); else init();
-  NS.App = { GAMES: GAMES, startGame1: startGame1, startGame2: startGame2, goHome: goHome };
+  NS.App = { GAMES: GAMES, startGame1: startGame1, startGame2: startGame2, startGame3: startGame3, goHome: goHome };
 })(window);
